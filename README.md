@@ -1,0 +1,53 @@
+# PlasmaSpace Enchantments — Niveles I–V
+
+Plugin experimental para Paper 1.21.11, Java 21. Incluye 16 habilidades con niveles I–V guardados en PDC. Los objetos de la versión anterior (IDs sin nivel) se interpretan como nivel I.
+
+## Comandos
+
+- `/psenchant list`
+- `/psenchant give thor 3` — libro Thor III
+- `/psenchant apply mineria 5` — aplica Minería V al objeto en mano
+- `/psenchant give thor 5 NombreJugador`
+- `/psenchant reload`
+
+Permiso: `plasmaspaceenchants.admin` (OP).
+
+## Yunque
+
+Coloca un objeto compatible a la izquierda y un libro personalizado a la derecha. El resultado hereda el nivel más alto. Dos niveles iguales suben un nivel (III + III = IV), hasta V. También se admite combinar objetos iguales con PDC. La implementación utiliza `PrepareAnvilEvent`; requiere probar consumo/coste con Paper en servidor antes de producción.
+
+## Progresión
+
+- Minería: Prisa I–V.
+- Enganche: mayor experiencia por captura (I–V).
+- Guardia: 1–5 creepers.
+- Invisibilidad: aumenta la probabilidad y duración.
+- Estallido: Fuerza I–V; resistencia al fuego constante.
+- Destructor: aumenta radio y daño.
+- Shadow: aumenta duración de invisibilidad y margen de activación.
+- Alma: probabilidad de conservar objeto 20/40/60/80/100%; **a diferencia de la versión anterior, niveles I–IV no garantizan retención**.
+- Batman: visión nocturna de mayor duración.
+- Velocidad: Velocidad I–V.
+- Thor: aumenta probabilidad.
+- Decapitación: aumenta probabilidad.
+- Caída: reduce altura mínima para anular daño.
+- Hemorragia: aumenta probabilidad y duración.
+- Reflector: aumenta probabilidad.
+- Replantador: aumenta probabilidad de no consumir semillas (requiere al menos una semilla).
+
+Probabilidades se calculan multiplicando la probabilidad base por el nivel, con máximo 100%. Cooldowns de ataques se reducen un 12% por nivel adicional. Ajusta valores en `config.yml`.
+
+## GitHub Actions
+
+Crea `.github/workflows/build.yml` (incluido en este ZIP), haz commit y abre **Actions → Build Plugin → Run workflow**. Descarga el artifact `PlasmaSpaceEnchantments-JAR` al finalizar. No se ha ejecutado aquí una compilación real contra Paper 1.21.11.
+
+## Advertencias
+
+La pesca automática aún entrega bacalao simplificado; la retención de Alma aún no persiste ante reinicios entre muerte y respawn. Comprueba compatibilidad con otros plugins de yunques y protección de regiones.
+
+### Destructor de Mundos: sonido reforzado
+
+Al activarse reproduce una explosión más fuerte para jugadores a 64 bloques o menos. Ajusta `settings.worldbreaker-sound-radius`, `settings.worldbreaker-sound-volume` y `settings.worldbreaker-sound-pitch` en `config.yml`. El sonido no modifica bloques.
+
+## v1.1.2 - Sonido Destructor de Mundos
+El efecto reproduce el rugido del Ender Dragon (`ENTITY_ENDER_DRAGON_GROWL`) en lugar de la explosión genérica. El radio, volumen y tono se configuran en `config.yml`.
