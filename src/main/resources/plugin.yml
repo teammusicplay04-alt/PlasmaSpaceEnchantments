@@ -7,7 +7,7 @@ commands:
   psenchant:
     description: Give or apply custom enchantments
     usage: /psenchant <list|give|apply|reload>
-        aliases: [psce]
+    aliases: [psce]
     permission: plasmaspaceenchants.admin
 permissions:
   plasmaspaceenchants.admin:
