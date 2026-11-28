@@ -1,0 +1,64 @@
+# Language / Idioma: es (Español), en (English)
+language: es
+
+# Probabilidades base para nivel I; nivel V multiplica por 5 (máximo 100%).
+settings:
+  invisibility-chance: 0.10
+  invisibility-seconds: 3
+  invisibility-cooldown-seconds: 25
+  explosive-guard-health: 6.0
+  explosive-guard-cooldown-seconds: 120
+  shadow-health: 6.0
+  shadow-cooldown-seconds: 60
+  worldbreaker-radius: 5.0
+  worldbreaker-damage: 2.0
+  worldbreaker-sound-radius: 64.0
+  worldbreaker-sound-volume: 4.0
+  worldbreaker-sound-pitch: 1.0
+  worldbreaker-cooldown-seconds: 45
+  thor-chance: 0.12
+  thor-cooldown-seconds: 8
+  decapitation-chance: 0.10
+  bleeding-chance: 0.12
+  reflector-chance: 0.12
+  divine-fall-min-blocks: 9.0
+anvil:
+  levels-per-enchantment: 5
+
+winter:
+  ventisca:
+    enabled: true
+    chance-per-level: 0.06
+    cooldown-seconds: 10
+  muneco:
+    enabled: true
+    chance-per-level: 0.05
+    cooldown-seconds: 60
+  santa:
+    enabled: true
+    chance-per-level: 0.1
+    cooldown-seconds: 5
+  corazon:
+    enabled: true
+    cooldown-seconds: 40
+  artica:
+    enabled: true
+    cooldown-seconds: 25
+  glacial:
+    enabled: true
+  navidad:
+    enabled: true
+  cometa:
+    enabled: true
+  pisada:
+    enabled: true
+  cascabeles:
+    enabled: true
+    cooldown-seconds: 5
+  chocolate:
+    enabled: true
+  beso:
+    enabled: true
+    cooldown-seconds: 3
+  aura:
+    enabled: true
