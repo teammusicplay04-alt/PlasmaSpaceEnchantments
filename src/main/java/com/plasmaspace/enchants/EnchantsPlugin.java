@@ -413,7 +413,7 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         for (ItemStack item : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), item);
         player.closeInventory();
         player.sendMessage(ChatColor.GREEN + tr("Encantamiento extraído correctamente.", "Enchantment extracted successfully."));
-        player.playSound(player.getLocation(), Sound.BLOCK_BLAZE_POWDER_BREAK, 1.0f, 1.2f);
+        player.playSound(player.getLocation(), Sound.UI_BUTTON_CLICK, 1.0f, 1.2f);
     }
 
     @EventHandler(ignoreCancelled=true)
