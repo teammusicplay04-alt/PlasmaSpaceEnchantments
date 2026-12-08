@@ -13,6 +13,8 @@ import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.view.AnvilView;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.*;
@@ -92,12 +94,22 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
     String tr(String es, String en) { return english() ? en : es; }
     private String enchantName(String id) { return english() ? EN_NAMES.get(id) : NAMES.get(id); }
     private NamespacedKey key;
+    private NamespacedKey extractorKey;
+    private record ExtractionChoice(String customId, Enchantment vanilla, int level) {}
+    private static final class ExtractorMenu implements InventoryHolder {
+        private final UUID playerId;
+        private final ItemStack target;
+        private final Map<Integer, ExtractionChoice> choices = new LinkedHashMap<>();
+        private Inventory inventory;
+        private ExtractorMenu(Player player, ItemStack target) { this.playerId=player.getUniqueId(); this.target=target.clone(); }
+        @Override public Inventory getInventory() { return inventory; }
+    }
     private final Map<String,Long> cooldowns = new HashMap<>();
     private final Set<UUID> guards = new HashSet<>();
     private final Map<UUID,List<ItemStack>> soulItems = new HashMap<>();
     private final Random random = new Random();
     @Override public void onEnable() {
-        saveDefaultConfig(); key = new NamespacedKey(this,"enchants");
+        saveDefaultConfig(); key = new NamespacedKey(this,"enchants"); extractorKey = new NamespacedKey(this,"extractor");
         getServer().getPluginManager().registerEvents(this,this);
         WinterEffects winter = new WinterEffects(this);
         getServer().getPluginManager().registerEvents(winter,this);
@@ -266,6 +278,143 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         ItemMeta meta=item.getItemMeta();meta.setDisplayName(ChatColor.LIGHT_PURPLE+tr("Libro: ", "Book: ")+enchantName(id)+" "+roman(level));
         item.setItemMeta(meta);return apply(item,id,level);
     }
+    private boolean isExtractor(ItemStack item) {
+        return item != null && item.hasItemMeta()
+            && item.getItemMeta().getPersistentDataContainer().has(extractorKey, PersistentDataType.BYTE);
+    }
+    private ItemStack createExtractor() {
+        ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
+        ItemMeta meta = item.getItemMeta();
+        meta.setDisplayName(ChatColor.LIGHT_PURPLE + ChatColor.BOLD.toString() + tr("Extractor de encantamientos", "Enchantment Extractor"));
+        meta.setLore(List.of("", ChatColor.GRAY + tr("Clic derecho para seleccionar", "Right-click to select"),
+            ChatColor.GRAY + tr("un encantamiento del objeto", "an enchantment from the item"),
+            ChatColor.GRAY + tr("que sostienes en la otra mano.", "held in your offhand."), "",
+            ChatColor.YELLOW + tr("Un solo uso", "Single use")));
+        meta.getPersistentDataContainer().set(extractorKey, PersistentDataType.BYTE, (byte)1);
+        item.setItemMeta(meta);
+        return item;
+    }
+    private void openExtractorMenu(Player player) {
+        ItemStack target = player.getInventory().getItemInOffHand();
+        if (target == null || target.getType().isAir()) {
+            player.sendMessage(ChatColor.RED + tr("Sostén el objeto que quieres modificar en tu mano secundaria.", "Hold the item you want to modify in your offhand."));
+            return;
+        }
+        Map<String,Integer> custom = readLevels(target);
+        Map<Enchantment,Integer> vanilla = new LinkedHashMap<>();
+        if (target.getItemMeta() instanceof EnchantmentStorageMeta stored) vanilla.putAll(stored.getStoredEnchants());
+        else if (target.hasItemMeta()) vanilla.putAll(target.getItemMeta().getEnchants());
+        if (custom.isEmpty() && vanilla.isEmpty()) {
+            player.sendMessage(ChatColor.RED + tr("El objeto de tu mano secundaria no tiene encantamientos.", "Your offhand item has no enchantments."));
+            return;
+        }
+        ExtractorMenu holder = new ExtractorMenu(player, target);
+        holder.inventory = Bukkit.createInventory(holder, 54, tr("Extractor de encantamientos", "Enchantment Extractor"));
+        int slot = 0;
+        for (var entry : custom.entrySet()) {
+            ItemStack option = new ItemStack(Material.ENCHANTED_BOOK);
+            ItemMeta meta = option.getItemMeta();
+            meta.setDisplayName(ChatColor.LIGHT_PURPLE + enchantName(entry.getKey()));
+            meta.setLore(List.of(ChatColor.GRAY + tr("Nivel: ", "Level: ") + roman(entry.getValue()), "", ChatColor.YELLOW + tr("Clic para extraer", "Click to extract")));
+            option.setItemMeta(meta);
+            holder.inventory.setItem(slot, option);
+            holder.choices.put(slot, new ExtractionChoice(entry.getKey(), null, entry.getValue()));
+            slot++;
+        }
+        for (var entry : vanilla.entrySet()) {
+            if (slot >= holder.inventory.getSize()) break;
+            String name = entry.getKey().getKey().getKey().replace('_', ' ');
+            name = Arrays.stream(name.split(" ")).map(w -> w.isEmpty() ? w : w.substring(0,1).toUpperCase(Locale.ROOT)+w.substring(1)).collect(java.util.stream.Collectors.joining(" "));
+            ItemStack option = new ItemStack(Material.ENCHANTED_BOOK);
+            ItemMeta meta = option.getItemMeta();
+            meta.setDisplayName(ChatColor.AQUA + name);
+            meta.setLore(List.of(ChatColor.GRAY + tr("Nivel: ", "Level: ") + roman(Math.min(5, entry.getValue())), "", ChatColor.YELLOW + tr("Clic para extraer", "Click to extract")));
+            option.setItemMeta(meta);
+            holder.inventory.setItem(slot, option);
+            holder.choices.put(slot, new ExtractionChoice(null, entry.getKey(), entry.getValue()));
+            slot++;
+        }
+        player.openInventory(holder.inventory);
+    }
+    @EventHandler(ignoreCancelled=true)
+    public void onExtractorUse(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        Player player = event.getPlayer();
+        if (!isExtractor(player.getInventory().getItemInMainHand())) return;
+        if (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR && event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK) return;
+        event.setCancelled(true);
+        openExtractorMenu(player);
+    }
+    @EventHandler public void onExtractorMenuClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder() instanceof ExtractorMenu holder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player) || !holder.playerId.equals(player.getUniqueId())) return;
+        if (event.getClickedInventory() == null || !event.getClickedInventory().equals(event.getView().getTopInventory())) return;
+        ExtractionChoice choice = holder.choices.get(event.getRawSlot());
+        if (choice != null) extractEnchantment(player, holder, choice);
+    }
+    @EventHandler public void onExtractorMenuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof ExtractorMenu) event.setCancelled(true);
+    }
+    private void extractEnchantment(Player player, ExtractorMenu holder, ExtractionChoice choice) {
+        ItemStack extractor = player.getInventory().getItemInMainHand();
+        ItemStack target = player.getInventory().getItemInOffHand();
+        if (!isExtractor(extractor) || target == null || !target.isSimilar(holder.target)) {
+            player.closeInventory();
+            player.sendMessage(ChatColor.RED + tr("La herramienta o el objeto cambió. Inténtalo de nuevo.", "The tool or target item changed. Try again."));
+            return;
+        }
+        ItemStack updated = target.clone();
+        ItemStack book;
+        if (choice.customId() != null) {
+            Map<String,Integer> levels = readLevels(updated);
+            Integer extracted = levels.remove(choice.customId());
+            if (extracted == null) return;
+            ItemMeta meta = updated.getItemMeta();
+            if (levels.isEmpty()) meta.getPersistentDataContainer().remove(key);
+            else meta.getPersistentDataContainer().set(key, PersistentDataType.STRING,
+                String.join(",", levels.entrySet().stream().map(e -> e.getKey()+":"+e.getValue()).toList()));
+            updated.setItemMeta(meta);
+            if (updated.getType() == Material.ENCHANTED_BOOK) {
+                if (levels.isEmpty()) {
+                    ItemMeta clean = updated.getItemMeta(); clean.setLore(null); clean.setDisplayName(null); updated.setItemMeta(clean);
+                } else {
+                    var first = levels.entrySet().iterator().next();
+                    updated = apply(updated, first.getKey(), first.getValue());
+                }
+            } else {
+                ItemMeta clean = updated.getItemMeta();
+                List<String> lore = clean.hasLore() ? new ArrayList<>(Objects.requireNonNull(clean.getLore())) : new ArrayList<>();
+                String removedName = enchantName(choice.customId());
+                lore.removeIf(line -> ChatColor.stripColor(line).matches(java.util.regex.Pattern.quote(removedName)+" (I|II|III|IV|V)"));
+                clean.setLore(lore.isEmpty() ? null : lore); updated.setItemMeta(clean);
+            }
+            book = book(choice.customId(), extracted);
+        } else {
+            ItemMeta meta = updated.getItemMeta();
+            if (meta instanceof EnchantmentStorageMeta stored) {
+                if (!stored.hasStoredEnchant(choice.vanilla())) return;
+                stored.removeStoredEnchant(choice.vanilla());
+                updated.setItemMeta(stored);
+            } else {
+                if (!meta.hasEnchant(choice.vanilla())) return;
+                meta.removeEnchant(choice.vanilla()); updated.setItemMeta(meta);
+            }
+            book = new ItemStack(Material.ENCHANTED_BOOK);
+            EnchantmentStorageMeta bookMeta = (EnchantmentStorageMeta)book.getItemMeta();
+            bookMeta.addStoredEnchant(choice.vanilla(), choice.level(), true);
+            book.setItemMeta(bookMeta);
+        }
+        player.getInventory().setItemInOffHand(updated);
+        if (extractor.getAmount() <= 1) player.getInventory().setItemInMainHand(null);
+        else { extractor.setAmount(extractor.getAmount()-1); player.getInventory().setItemInMainHand(extractor); }
+        Map<Integer,ItemStack> overflow = player.getInventory().addItem(book);
+        for (ItemStack item : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), item);
+        player.closeInventory();
+        player.sendMessage(ChatColor.GREEN + tr("Encantamiento extraído correctamente.", "Enchantment extracted successfully."));
+        player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
+    }
+
     @EventHandler(ignoreCancelled=true)
     public void onPrepareAnvil(PrepareAnvilEvent event) {
         ItemStack base=event.getInventory().getItem(0), ingredient=event.getInventory().getItem(1);
@@ -503,6 +652,7 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         sender.sendMessage(ChatColor.AQUA + "/psenchant info" + ChatColor.GRAY + tr(" - Información del plugin.", " - Plugin information."));
         if (sender.hasPermission("plasmaspaceenchants.admin")) {
             sender.sendMessage(ChatColor.AQUA + "/psenchant list" + ChatColor.GRAY + tr(" - Lista de IDs.", " - List enchantment IDs."));
+            sender.sendMessage(ChatColor.AQUA + "/psenchant extractor [jugador]" + ChatColor.GRAY + tr(" - Entrega un extractor de un solo uso.", " - Gives a single-use extractor."));
             sender.sendMessage(ChatColor.AQUA + tr("/psenchant give <id> [nivel] [jugador]", "/psenchant give <id> [level] [player]") + ChatColor.GRAY + tr(" - Entrega un libro.", " - Gives a book."));
             sender.sendMessage(ChatColor.AQUA + tr("/psenchant apply <id> [nivel] [jugador]", "/psenchant apply <id> [level] [player]") + ChatColor.GRAY + tr(" - Encanta el objeto en mano.", " - Enchants the held item."));
             sender.sendMessage(ChatColor.AQUA + "/psenchant refresh" + ChatColor.GRAY + tr(" - Actualiza el lore del objeto en mano (solo jugadores).", " - Refreshes held item lore (players only)."));
@@ -517,7 +667,7 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         boolean admin = sender.hasPermission("plasmaspaceenchants.admin");
         if (args.length == 1) {
             if (canInfo(sender)) options.add("info");
-            if (admin) options.addAll(List.of("list", "give", "apply", "refresh", "reload"));
+            if (admin) options.addAll(List.of("list", "give", "apply", "extractor", "refresh", "reload"));
         } else if (admin && args.length >= 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("apply"))) {
             if (args.length == 2) options.addAll(NAMES.keySet());
             if (args.length == 3) options.addAll(List.of("1", "2", "3", "4", "5"));
@@ -537,6 +687,14 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         }
         if(!sender.hasPermission("plasmaspaceenchants.admin")){sender.sendMessage(tr("Sin permiso.", "No permission."));return true;}
         if(args[0].equalsIgnoreCase("list")){sender.sendMessage(ChatColor.GOLD+tr("Encantamientos: ", "Enchantments: ")+String.join(", ",NAMES.keySet()));return true;}
+        if(args[0].equalsIgnoreCase("extractor")) {
+            Player target = args.length > 1 ? Bukkit.getPlayerExact(args[1]) : (sender instanceof Player p ? p : null);
+            if (target == null) { sender.sendMessage(tr("Uso: /psenchant extractor [jugador]", "Usage: /psenchant extractor [player]")); return true; }
+            Map<Integer,ItemStack> overflow = target.getInventory().addItem(createExtractor());
+            for (ItemStack item : overflow.values()) target.getWorld().dropItemNaturally(target.getLocation(), item);
+            sender.sendMessage(ChatColor.GREEN + tr("Extractor entregado a ", "Extractor given to ") + target.getName());
+            return true;
+        }
         if(args[0].equalsIgnoreCase("refresh")) {
             if (!(sender instanceof Player player)) {sender.sendMessage(tr("Solo jugadores.", "Players only."));return true;}
             ItemStack held=player.getInventory().getItemInMainHand();
