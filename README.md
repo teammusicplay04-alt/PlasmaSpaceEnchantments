@@ -73,3 +73,17 @@ Los 29 libros muestran descripción, objetos compatibles y nivel máximo. El lor
 ## v1.2.3 — Book Lore Design
 
 Espacios entre secciones, objetos compatibles en una línea independiente y eliminación del título duplicado en libros individuales. Los libros combinados conservan los títulos de cada encantamiento. Actualiza libros existentes con `/psenchant refresh`. Sin cambios en habilidades ni PDC.
+
+
+## v1.4.0 — Six New Enchantments (development)
+
+Adds six IDs: `permanencia`, `toxicidad`, `suerte_minera`, `reparadora`, `smelter`, and `telekinesis`. All support levels I–V and Spanish/English book descriptions.
+
+- **Permanencia Abyssal**: chance to prevent item durability damage, scaling from 20% to 100%.
+- **Toxicidad**: independent chance to inflict Poison and Hunger on hit; does not replace Hemorragia.
+- **Suerte Minera**: chance of extra XP from blocks that naturally drop XP.
+- **Reparadora**: chance to prevent armor durability damage.
+- **Smelter**: smelts common ore/material drops (including raw metals, ores, ancient debris, sand and cobblestone).
+- **Telekinesis**: sends mined block drops to the player's inventory; overflow drops at the player's location. Smelter and Telekinesis can be combined.
+
+Compatibility: Permanencia applies to durable items; Reparadora applies to armor and elytra; Toxicidad to melee weapons; the three mining enchantments to pickaxes. Test on a Paper 1.21.11 server before production. This is a development build and has not yet been verified by a completed CI run.

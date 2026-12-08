@@ -20,6 +20,7 @@ settings:
   thor-cooldown-seconds: 8
   decapitation-chance: 0.10
   bleeding-chance: 0.12
+  toxicity-chance: 0.12
   reflector-chance: 0.12
   divine-fall-min-blocks: 9.0
 anvil:

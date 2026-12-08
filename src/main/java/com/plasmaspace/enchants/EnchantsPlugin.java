@@ -1,5 +1,6 @@
 package com.plasmaspace.enchants;
 
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -9,6 +10,7 @@ import org.bukkit.command.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.*;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.*;
 import org.bukkit.event.player.*;
 import org.bukkit.event.inventory.PrepareAnvilEvent;
@@ -45,6 +47,9 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         NAMES.put("navidad","Aura Navideña");
         NAMES.put("cometa","Cometa de Navidad");
         NAMES.put("pisada","Pisada Nevada");
+        NAMES.put("permanencia","Permanencia Abyssal"); NAMES.put("toxicidad","Toxicidad");
+        NAMES.put("suerte_minera","Suerte Minera"); NAMES.put("reparadora","Reparadora");
+        NAMES.put("smelter","Smelter"); NAMES.put("telekinesis","Telekinesis");
         NAMES.put("cascabeles","Cascabeles");
         NAMES.put("chocolate","Chocolate Caliente");
         NAMES.put("beso","Beso del Invierno");
@@ -80,10 +85,13 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         Map.entry("cascabeles","Jingle Bells"),
         Map.entry("chocolate","Hot Chocolate"),
         Map.entry("beso","Winter Kiss"),
-        Map.entry("aura","Aura Effects"));
+        Map.entry("aura","Aura Effects"),
+        Map.entry("permanencia","Abyssal Permanence"), Map.entry("toxicidad","Toxicity"),
+        Map.entry("suerte_minera","Mining Fortune"), Map.entry("reparadora","Mender"),
+        Map.entry("smelter","Smelter"), Map.entry("telekinesis","Telekinesis"));
     private boolean english() { return "en".equalsIgnoreCase(getConfig().getString("language", "es")); }
     String tr(String es, String en) { return english() ? en : es; }
-    private String enchantName(String id) { return english() ? EN_NAMES.get(id) : NAMES.get(id); }
+    private String enchantName(String id) { return english() ? EN_NAMES.getOrDefault(id, NAMES.get(id)) : NAMES.get(id); }
     private NamespacedKey key;
     private final Map<String,Long> cooldowns = new HashMap<>();
     private final Set<UUID> guards = new HashSet<>();
@@ -188,6 +196,12 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             case "chocolate" -> List.of("Grants regeneration while standing still", "and outside combat.");
             case "beso" -> List.of("Slows enemies and creates snow particles.");
             case "aura" -> List.of("Creates glowing particles around", "the player.");
+            case "permanencia" -> List.of("Reduces item durability loss; level V", "prevents durability damage completely.");
+            case "toxicidad" -> List.of("Chance to poison enemies and", "increase their hunger when hit.");
+            case "suerte_minera" -> List.of("Grants bonus experience when", "mining blocks that drop experience.");
+            case "reparadora" -> List.of("Chance to prevent armor durability", "loss when it takes damage.");
+            case "smelter" -> List.of("Automatically smelts compatible", "ore and material drops.");
+            case "telekinesis" -> List.of("Sends mined block drops directly", "into your inventory.");
             default -> List.of();
         };
         return switch (id) {
@@ -220,6 +234,12 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             case "chocolate" -> List.of("Otorga regeneración al permanecer", "quieto y fuera de combate.");
             case "beso" -> List.of("Ralentiza al enemigo y genera", "partículas de nieve.");
             case "aura" -> List.of("Genera partículas luminosas alrededor", "del jugador.");
+            case "permanencia" -> List.of("Reduce el desgaste del objeto; en nivel V", "evita por completo el daño de durabilidad.");
+            case "toxicidad" -> List.of("Probabilidad de envenenar enemigos y", "aumentar su hambre al golpearlos.");
+            case "suerte_minera" -> List.of("Otorga experiencia adicional al minar", "bloques que normalmente dan experiencia.");
+            case "reparadora" -> List.of("Probabilidad de evitar el desgaste", "de la armadura al recibir daño.");
+            case "smelter" -> List.of("Funde automáticamente minerales", "y materiales compatibles.");
+            case "telekinesis" -> List.of("Envía los drops de bloques minados", "directamente a tu inventario.");
             default -> List.of();
         };
     }
@@ -235,6 +255,10 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             case "muneco", "corazon", "navidad" -> tr("Pecheras", "Chestplates");
             case "glacial" -> tr("Picos", "Pickaxes");
             case "alma" -> tr("Cualquier objeto", "Any item");
+            case "permanencia" -> tr("Objetos con durabilidad", "Durable items");
+            case "toxicidad" -> tr("Espadas, hachas, mazas y tridentes", "Swords, axes, maces and tridents");
+            case "suerte_minera", "smelter", "telekinesis" -> tr("Picos", "Pickaxes");
+            case "reparadora" -> tr("Armaduras y élitros", "Armor and elytra");
             default -> tr("No disponible", "Unavailable");
         };
     }
@@ -287,6 +311,10 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             case "glacial" -> type.endsWith("_PICKAXE");
             case "aura" -> armor;
             case "alma" -> material != Material.AIR;
+            case "permanencia" -> material.getMaxDurability() > 0;
+            case "toxicidad" -> weapon;
+            case "suerte_minera", "smelter", "telekinesis" -> type.endsWith("_PICKAXE");
+            case "reparadora" -> armor;
             default -> false;
         };
     }
@@ -317,6 +345,11 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         if(attacker!=null && e.getEntity() instanceof LivingEntity target) {
             if(has(attacker.getInventory().getItemInMainHand(),"invisibilidad") && chance("invisibility-chance",level(attacker.getInventory().getItemInMainHand(),"invisibilidad")) && ready(attacker,"invisibilidad",seconds("invisibility")))
                 effect(attacker,PotionEffectType.INVISIBILITY,(getConfig().getInt("settings.invisibility-seconds",5)+level(attacker.getInventory().getItemInMainHand(),"invisibilidad")*2)*20,0);
+            if(has(attacker.getInventory().getItemInMainHand(),"toxicidad") && chance("toxicity-chance",level(attacker.getInventory().getItemInMainHand(),"toxicidad"))) {
+                int lvl=level(attacker.getInventory().getItemInMainHand(),"toxicidad");
+                target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,60+20*lvl,Math.min(1,(lvl-1)/3)));
+                target.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER,80+20*lvl,Math.min(2,(lvl-1)/2)));
+            }
             if(has(attacker.getInventory().getItemInMainHand(),"hemorragia") && chance("bleeding-chance",level(attacker.getInventory().getItemInMainHand(),"hemorragia"))) {
                 target.addPotionEffect(new PotionEffect(PotionEffectType.POISON,40+20*level(attacker.getInventory().getItemInMainHand(),"hemorragia"),0));
                 target.addPotionEffect(new PotionEffect(PotionEffectType.HUNGER,60+20*level(attacker.getInventory().getItemInMainHand(),"hemorragia"),0));
@@ -365,6 +398,17 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
     @EventHandler public void onGuardExplosion(EntityExplodeEvent e) {
         if(guards.contains(e.getEntity().getUniqueId())) {e.blockList().clear();guards.remove(e.getEntity().getUniqueId());}
     }
+    @EventHandler(ignoreCancelled=true) public void onItemDurability(PlayerItemDamageEvent e) {
+        ItemStack item=e.getItem();
+        int permanence=level(item,"permanencia");
+        if(permanence>0 && random.nextDouble()<permanence/5.0) { e.setCancelled(true); return; }
+        int mender=level(item,"reparadora");
+        if(mender>0 && isArmor(item.getType()) && random.nextDouble()<mender/5.0) e.setCancelled(true);
+    }
+    private boolean isArmor(Material material) {
+        String name=material.name();
+        return name.endsWith("_HELMET") || name.endsWith("_CHESTPLATE") || name.endsWith("_LEGGINGS") || name.endsWith("_BOOTS") || material==Material.TURTLE_HELMET || material==Material.ELYTRA;
+    }
     @EventHandler(ignoreCancelled=true) public void onFall(EntityDamageEvent e) {
         if(e.getEntity() instanceof Player p && e.getCause()==EntityDamageEvent.DamageCause.FALL && has(p.getInventory().getBoots(),"caida") && p.getFallDistance()>=Math.max(3,getConfig().getDouble("settings.divine-fall-min-blocks",8)-level(p.getInventory().getBoots(),"caida"))) e.setCancelled(true);
     }
@@ -395,6 +439,43 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             Map<Integer,ItemStack> extra=e.getPlayer().getInventory().addItem(item);
             for(ItemStack remaining:extra.values())e.getPlayer().getWorld().dropItemNaturally(e.getPlayer().getLocation(),remaining);
         }},2L);
+    }
+    @EventHandler(ignoreCancelled=true) public void onMiningFortune(BlockBreakEvent e) {
+        ItemStack tool=e.getPlayer().getInventory().getItemInMainHand();
+        int lvl=level(tool,"suerte_minera");
+        if(lvl<=0 || e.getExpToDrop()<=0) return;
+        double bonusChance=0.10+0.075*(lvl-1);
+        if(random.nextDouble()<bonusChance) e.setExpToDrop(e.getExpToDrop()+Math.max(1,(int)Math.ceil(e.getExpToDrop()*bonusChance)));
+    }
+    @EventHandler(ignoreCancelled=true) public void onBlockDrops(BlockDropItemEvent e) {
+        Player player=e.getPlayer();
+        ItemStack tool=player.getInventory().getItemInMainHand();
+        int smeltLevel=level(tool,"smelter"), teleLevel=level(tool,"telekinesis");
+        if(smeltLevel<=0 && teleLevel<=0) return;
+        for(org.bukkit.entity.Item dropped : new ArrayList<>(e.getItems())) {
+            ItemStack stack=dropped.getItemStack();
+            if(smeltLevel>0) {
+                Material smelted=smeltResult(stack.getType());
+                if(smelted!=null) { stack.setType(smelted); dropped.setItemStack(stack); }
+            }
+            if(teleLevel>0) {
+                Map<Integer,ItemStack> leftovers=player.getInventory().addItem(stack.clone());
+                dropped.remove();
+                for(ItemStack leftover:leftovers.values()) player.getWorld().dropItemNaturally(player.getLocation(),leftover);
+            }
+        }
+    }
+    private Material smeltResult(Material input) {
+        return switch(input) {
+            case RAW_IRON -> Material.IRON_INGOT; case RAW_GOLD -> Material.GOLD_INGOT;
+            case RAW_COPPER -> Material.COPPER_INGOT; case ANCIENT_DEBRIS -> Material.NETHERITE_SCRAP;
+            case IRON_ORE, DEEPSLATE_IRON_ORE -> Material.IRON_INGOT;
+            case GOLD_ORE, DEEPSLATE_GOLD_ORE, NETHER_GOLD_ORE -> Material.GOLD_INGOT;
+            case COPPER_ORE, DEEPSLATE_COPPER_ORE -> Material.COPPER_INGOT;
+            case SAND, RED_SAND -> Material.GLASS; case COBBLESTONE -> Material.STONE;
+            case STONE -> Material.SMOOTH_STONE; case CLAY_BALL -> Material.BRICK;
+            default -> null;
+        };
     }
     @EventHandler(ignoreCancelled=true) public void onHarvest(BlockBreakEvent e) {
         Block block=e.getBlock();if(!has(e.getPlayer().getInventory().getItemInMainHand(),"replantador"))return;
