@@ -668,6 +668,10 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         if (args.length == 1) {
             if (canInfo(sender)) options.add("info");
             if (admin) options.addAll(List.of("list", "give", "apply", "extractor", "refresh", "reload"));
+        } else if (admin && args.length == 2 && args[0].equalsIgnoreCase("extractor")) {
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                if (!(sender instanceof Player viewer) || viewer.canSee(player)) options.add(player.getName());
+            }
         } else if (admin && args.length >= 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("apply"))) {
             if (args.length == 2) options.addAll(NAMES.keySet());
             if (args.length == 3) options.addAll(List.of("1", "2", "3", "4", "5"));
