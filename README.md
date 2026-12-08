@@ -87,7 +87,3 @@ Adds six IDs: `permanencia`, `toxicidad`, `suerte_minera`, `reparadora`, `smelte
 - **Telekinesis**: sends mined block drops to the player's inventory; overflow drops at the player's location. Smelter and Telekinesis can be combined.
 
 Compatibility: Permanencia applies to durable items; Reparadora applies to armor and elytra; Toxicidad to melee weapons; the three mining enchantments to pickaxes. Test on a Paper 1.21.11 server before production. This is a development build and has not yet been verified by a completed CI run.
-
-### Extractor de encantamientos
-
-El objeto de un solo uso se entrega con `/psenchant extractor [jugador]`. Sostén el objeto encantado en la mano secundaria y el extractor en la principal; haz clic derecho para abrir el menú y seleccionar el encantamiento que deseas retirar. El encantamiento seleccionado se entrega en un libro y los demás permanecen en el objeto. Es compatible con encantamientos personalizados y encantamientos vanilla.
