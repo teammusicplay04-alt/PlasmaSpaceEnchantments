@@ -7,7 +7,7 @@ commands:
   psenchant:
     description: 'Custom enchantment information and administration'
     aliases: [psce]
-    usage: '/psenchant <info|list|give|apply|reload|refresh>'
+    usage: '/psenchant <info|list|give|apply|extractor|reload|refresh>'
 permissions:
   plasmaspaceenchants.info:
     default: true
