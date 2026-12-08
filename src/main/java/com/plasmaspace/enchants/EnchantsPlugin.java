@@ -1,5 +1,6 @@
 package com.plasmaspace.enchants;
 
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.*;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -283,7 +284,7 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
             && item.getItemMeta().getPersistentDataContainer().has(extractorKey, PersistentDataType.BYTE);
     }
     private ItemStack createExtractor() {
-        ItemStack item = new ItemStack(Material.AMETHYST_SHARD);
+        ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta meta = item.getItemMeta();
         meta.setDisplayName(ChatColor.LIGHT_PURPLE + ChatColor.BOLD.toString() + tr("Extractor de encantamientos", "Enchantment Extractor"));
         meta.setLore(List.of("", ChatColor.GRAY + tr("Clic derecho para seleccionar", "Right-click to select"),
@@ -412,7 +413,7 @@ public final class EnchantsPlugin extends JavaPlugin implements Listener, Comman
         for (ItemStack item : overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(), item);
         player.closeInventory();
         player.sendMessage(ChatColor.GREEN + tr("Encantamiento extraído correctamente.", "Enchantment extracted successfully."));
-        player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.2f);
+        player.playSound(player.getLocation(), Sound.BLOCK_BLAZE_POWDER_BREAK, 1.0f, 1.2f);
     }
 
     @EventHandler(ignoreCancelled=true)
